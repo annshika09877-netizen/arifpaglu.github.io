@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Happy Birthday Arif — A Little Love Game</title>
+  <meta name="description" content="A colorful little game to wish Arif a happy birthday and express love." />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg1:#ffecd2; --bg2:#fcb69f; --card:#ffffffcc;
+      --accent1:#ff5b8a; --accent2:#7ce7c6; --text:#1b1b1b;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:'Poppins',system-ui; background:linear-gradient(135deg,var(--bg1),var(--bg2)); color:var(--text);}
+    .wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:28px 16px;}
+    header{width:100%;max-width:980px;text-align:center;margin-bottom:18px}
+    header h1{font-size:2.1rem;margin:6px 0;color:var(--accent1);letter-spacing:0.6px}
+    header p{margin:0;color:#4b4b4b;font-weight:500}
+    .card{width:100%;max-width:980px;background:var(--card);border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(16,24,40,0.12);overflow:hidden}
+    .top-row{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+    .score{font-weight:700;color:var(--accent1)}
+    .controls{display:flex;gap:8px}
+    .btn{background:linear-gradient(90deg,var(--accent1),#ff7bb3);border:0;color:white;padding:8px 12px;border-radius:10px;cursor:pointer;font-weight:700;box-shadow:0 8px 24px rgba(255,91,138,0.15)}
+    .btn.secondary{background:transparent;border:1px solid rgba(27,27,27,0.06);color:var(--text)}
+    .game-area{position:relative;height:520px;border-radius:12px;background:
+      radial-gradient(1200px 400px at 10% 10%, rgba(255,255,255,0.25), transparent),
+      linear-gradient(180deg,#ffe5f0,#fff0e6);
+      border:1px solid rgba(0,0,0,0.04);overflow:hidden;display:flex;align-items:center;justify-content:center}
+    .hint{position:absolute;top:18px;left:18px;background:rgba(255,255,255,0.75);padding:8px 12px;border-radius:999px;font-weight:600;color:#5a3b4a;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+    .heart{
+      position:absolute;width:56px;height:56px;transform:rotate(-45deg);cursor:pointer;
+      background:linear-gradient(135deg,var(--accent1),#ff7bb3);border-radius:10px;
+      display:flex;align-items:center;justify-content:center;box-shadow:0 12px 30px rgba(255,91,138,0.18);transition:transform .12s,opacity .2s;
+    }
+    .heart::before,.heart::after{content:"";position:absolute;border-radius:50%;width:56px;height:56px;background:inherit}
+    .heart::before{top:-28px;left:0}
+    .heart::after{left:28px;top:0}
+    .heart:active{transform:scale(.86) rotate(-45deg)}
+    .msg{
+      position:absolute;padding:8px 12px;background:rgba(27,27,27,0.86);color:white;border-radius:10px;font-size:0.95rem;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,0.35)
+    }
+
+    /* footer card */
+    .bottom{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:12px}
+    .small{font-size:0.9rem;color:#6b4b55}
+
+    /* modal */
+    .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(2,6,23,0.45),rgba(2,6,23,0.6));backdrop-filter: blur(4px);z-index:40}
+    .modal{width:94%;max-width:560px;background:linear-gradient(180deg,#fff,#fff3f7);padding:20px;border-radius:14px;text-align:center;box-shadow:0 30px 80px rgba(2,6,23,0.5)}
+    .modal h2{margin:0 0 8px;color:var(--accent1)}
+    .modal p{margin:0 0 14px;color:#5a3b4a}
+    .actions{display:flex;gap:10px;justify-content:center}
+
+    /* confetti canvas */
+    canvas.confetti{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:60}
+
+    /* responsive */
+    @media (max-width:640px){
+      header h1{font-size:1.5rem}
+      .game-area{height:420px}
+      .heart{width:44px;height:44px}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Happy Birthday, Arif 💖</h1>
+      <p>Play the little love game — collect hearts to reveal messages and a surprise!</p>
+    </header>
+
+    <div class="card" role="application" aria-label="Love game for Arif">
+      <div class="top-row">
+        <div class="score">Hearts: <span id="score">0</span>/<span id="target">8</span></div>
+        <div class="controls">
+          <button id="start" class="btn">Start</button>
+          <button id="reset" class="btn secondary">Reset</button>
+        </div>
+      </div>
+
+      <div id="game" class="game-area" tabindex="0" aria-live="polite">
+        <div class="hint">Click hearts to collect them — each reveals a message for Arif 🎂</div>
+        <!-- hearts appear here -->
+      </div>
+
+      <div class="bottom">
+        <div class="small">With love — someone special. (You can tap anywhere inside the game to create a heart.)</div>
+        <div class="small">Tip: Collect all hearts to see a special birthday surprise ✨</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- modal shown after completion -->
+  <div id="overlay" class="overlay" style="display:none" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+      <h2 id="mTitle">A Special Surprise for Arif</h2>
+      <p id="finalText">Happy Birthday, Arif! You make every day brighter. Will you be mine?</p>
+      <div class="actions">
+        <button id="yes" class="btn">Yes, Arif! 💘</button>
+        <button id="close" class="btn secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="confetti" class="confetti"></canvas>
+
+  <script>
+    (function(){
+      const START_BTN = document.getElementById('start');
+      const RESET_BTN = document.getElementById('reset');
+      const GAME = document.getElementById('game');
+      const SCORE = document.getElementById('score');
+      const TARGET = document.getElementById('target');
+      const OVERLAY = document.getElementById('overlay');
+      const YES = document.getElementById('yes');
+      const CLOSE = document.getElementById('close');
+      const CANVAS = document.getElementById('confetti');
+      const ctx = CANVAS.getContext('2d');
+
+      const MESSAGES = [
+        "Your smile brightens my world.",
+        "I love the way you laugh.",
+        "You make ordinary days special.",
+        "Being with you feels like home.",
+        "I admire your kindness and strength.",
+        "Every moment with you is precious.",
+        "I dream about a future with you.",
+        "Happy Birthday, Arif — will you be mine?"
+      ];
+
+      const TARGET_HEARTS = 8;
+      TARGET.textContent = TARGET_HEARTS;
+      let score = 0;
+      let hearts = [];
+      let spawnTimer = null;
+      let confettiPieces = [];
+
+      function resizeCanvas(){
+        CANVAS.width = window.innerWidth;
+        CANVAS.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      function rand(min,max){ return Math.random()*(max-min)+min; }
+
+      function createHeart(x,y,size){
+        const el = document.createElement('div');
+        el.className = 'heart';
+        el.style.width = el.style.height = (size || rand(40,64)) + 'px';
+        el.style.left = (x || rand(10, GAME.clientWidth-80)) + 'px';
+        el.style.top = (y || GAME.clientHeight + rand(20,120)) + 'px';
+        GAME.appendChild(el);
+
+        const obj = {
+          el,
+          x: parseFloat(el.style.left),
+          y: parseFloat(el.style.top),
+          speed: rand(0.6,1.8),
+          drift: rand(-0.6,0.6),
+          wobble: rand(0.002,0.01),
+        };
+
+        el.addEventListener('click', function clickHandler(e){
+          e.stopPropagation();
+          collect(obj);
+        });
+
+        hearts.push(obj);
+      }
+
+      function spawnRandom(){
+        createHeart();
+        if (Math.random() < 0.45) createHeart();
+      }
+
+      function start(){
+        reset(true);
+        spawnRandom();
+        spawnTimer = setInterval(spawnRandom, 750);
+      }
+
+      function stop(){
+        clearInterval(spawnTimer);
+        spawnTimer = null;
+      }
+
+      function reset(keepScore){
+        stop();
+        hearts.forEach(h => h.el.remove());
+        hearts = [];
+        if (!keepScore) score = 0;
+        SCORE.textContent = score;
+        hideModal();
+        confettiPieces = [];
+        clearCanvas();
+      }
+
+      function collect(h){
+        if (!h || !h.el || !GAME.contains(h.el)) return;
+        // message bubble
+        const idx = Math.min(score, MESSAGES.length - 1);
+        const bubble = document.createElement('div');
+        bubble.className = 'msg';
+        bubble.textContent = MESSAGES[idx] || "You're amazing, Arif!";
+        GAME.appendChild(bubble);
+
+        // position bubble above heart
+        const rectHeart = h.el.getBoundingClientRect();
+        const rectArea = GAME.getBoundingClientRect();
+        bubble.style.left = (rectHeart.left - rectArea.left + rectHeart.width/2 - bubble.offsetWidth/2) + 'px';
+        // use bottom so it doesn't overflow upward
+        bubble.style.top = Math.max(8, rectHeart.top - rectArea.top - 48) + 'px';
+
+        // remove heart
+        h.el.remove();
+        hearts = hearts.filter(x => x !== h);
+        score++;
+        SCORE.textContent = score;
+
+        setTimeout(()=> { if (bubble) bubble.remove(); }, 2200);
+
+        // small chime using WebAudio
+        try{
+          const ctxAudio = new (window.AudioContext || window.webkitAudioContext)();
+          const o = ctxAudio.createOscillator();
+          const g = ctxAudio.createGain();
+          o.type = 'sine'; o.frequency.value = 520 - (score*6);
+          g.gain.value = 0.06;
+          o.connect(g); g.connect(ctxAudio.destination);
+          o.start(); g.gain.exponentialRampToValueAtTime(0.0001, ctxAudio.currentTime + 0.25);
+          setTimeout(()=> { o.stop(); ctxAudio.close(); }, 300);
+        }catch(e){ /* ignore audio errors */ }
+
+        if (score >= TARGET_HEARTS) {
+          setTimeout(()=> showModal(), 700);
+          burstConfetti();
+        }
+      }
+
+      function animate(){
+        for (let i = hearts.length -1; i >=0; i--){
+          const h = hearts[i];
+          h.y -= h.speed;
+          h.x += Math.sin(Date.now()*h.wobble + i) * 0.4 + h.drift;
+          h.el.style.top = h.y + 'px';
+          h.el.style.left = Math.max(6, Math.min(GAME.clientWidth - 60, h.x)) + 'px';
+          // remove if out of top
+          if (h.y + parseFloat(h.el.style.height) < -80){
+            h.el.remove();
+            hearts.splice(i,1);
+          }
+        }
+        // confetti animation
+        if (confettiPieces.length){
+          ctx.clearRect(0,0,CANVAS.width,CANVAS.height);
+          confettiPieces.forEach(p=>{
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.03;
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x, p.y, p.size, p.size*0.6);
+            p.angle += p.spin;
+          });
+          confettiPieces = confettiPieces.filter(p => p.y < CANVAS.height + 60);
+          if (!confettiPieces.length) clearCanvas();
+        }
+        requestAnimationFrame(animate);
+      }
+
+      function clearCanvas(){ ctx.clearRect(0,0,CANVAS.width,CANVAS.height); }
+
+      function burstConfetti(){
+        const colors = ['#ff5b8a','#ffd166','#7ce7c6','#7ab7ff','#c084fc','#ffb199'];
+        for (let i=0;i<120;i++){
+          confettiPieces.push({
+            x: rand(0, CANVAS.width),
+            y: rand(-CANVAS.height, 0),
+            vx: rand(-4,4),
+            vy: rand(1,6),
+            size: rand(4,9),
+            color: colors[Math.floor(rand(0, colors.length))],
+            spin: rand(-0.2,0.2),
+            angle: 0
+          });
+        }
+      }
+
+      function showModal(){
+        OVERLAY.style.display = 'flex';
+        OVERLAY.setAttribute('aria-hidden','false');
+      }
+      function hideModal(){
+        OVERLAY.style.display = 'none';
+        OVERLAY.setAttribute('aria-hidden','true');
+      }
+
+      // user interactions
+      START_BTN.addEventListener('click', start);
+      RESET_BTN.addEventListener('click', ()=> reset(false));
+      CLOSE.addEventListener('click', hideModal);
+      YES.addEventListener('click', function(){
+        document.getElementById('finalText').textContent = "Happy Birthday Arif! I adore you — will you be mine? 💞";
+        burstConfetti();
+      });
+
+      GAME.addEventListener('click', function(e){
+        // if clicking empty area produce a heart near click
+        const rect = GAME.getBoundingClientRect();
+        const cx = e.clientX - rect.left;
+        const cy = e.clientY - rect.top;
+        createHeart(Math.max(8, Math.min(GAME.clientWidth-72, cx - 28)), Math.max(8, Math.min(GAME.clientHeight-72, cy - 28)), rand(36,56));
+      });
+
+      // keyboard accessibility to start
+      GAME.addEventListener('keydown', (e) => { if (e.key === 'Enter') start(); });
+
+      // initialize
+      SCORE.textContent = score;
+      animate();
+    })();
+  </script>
+</body>
+</html>
+```// filepath: c:\Users\lenovo\Desktop\ok hai darling\index.html
+// ...existing code...
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Happy Birthday Arif — A Little Love Game</title>
+  <meta name="description" content="A colorful little game to wish Arif a happy birthday and express love." />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg1:#ffecd2; --bg2:#fcb69f; --card:#ffffffcc;
+      --accent1:#ff5b8a; --accent2:#7ce7c6; --text:#1b1b1b;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:'Poppins',system-ui; background:linear-gradient(135deg,var(--bg1),var(--bg2)); color:var(--text);}
+    .wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:28px 16px;}
+    header{width:100%;max-width:980px;text-align:center;margin-bottom:18px}
+    header h1{font-size:2.1rem;margin:6px 0;color:var(--accent1);letter-spacing:0.6px}
+    header p{margin:0;color:#4b4b4b;font-weight:500}
+    .card{width:100%;max-width:980px;background:var(--card);border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(16,24,40,0.12);overflow:hidden}
+    .top-row{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+    .score{font-weight:700;color:var(--accent1)}
+    .controls{display:flex;gap:8px}
+    .btn{background:linear-gradient(90deg,var(--accent1),#ff7bb3);border:0;color:white;padding:8px 12px;border-radius:10px;cursor:pointer;font-weight:700;box-shadow:0 8px 24px rgba(255,91,138,0.15)}
+    .btn.secondary{background:transparent;border:1px solid rgba(27,27,27,0.06);color:var(--text)}
+    .game-area{position:relative;height:520px;border-radius:12px;background:
+      radial-gradient(1200px 400px at 10% 10%, rgba(255,255,255,0.25), transparent),
+      linear-gradient(180deg,#ffe5f0,#fff0e6);
+      border:1px solid rgba(0,0,0,0.04);overflow:hidden;display:flex;align-items:center;justify-content:center}
+    .hint{position:absolute;top:18px;left:18px;background:rgba(255,255,255,0.75);padding:8px 12px;border-radius:999px;font-weight:600;color:#5a3b4a;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+    .heart{
+      position:absolute;width:56px;height:56px;transform:rotate(-45deg);cursor:pointer;
+      background:linear-gradient(135deg,var(--accent1),#ff7bb3);border-radius:10px;
+      display:flex;align-items:center;justify-content:center;box-shadow:0 12px 30px rgba(255,91,138,0.18);transition:transform .12s,opacity .2s;
+    }
+    .heart::before,.heart::after{content:"";position:absolute;border-radius:50%;width:56px;height:56px;background:inherit}
+    .heart::before{top:-28px;left:0}
+    .heart::after{left:28px;top:0}
+    .heart:active{transform:scale(.86) rotate(-45deg)}
+    .msg{
+      position:absolute;padding:8px 12px;background:rgba(27,27,27,0.86);color:white;border-radius:10px;font-size:0.95rem;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,0.35)
+    }
+
+    /* footer card */
+    .bottom{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:12px}
+    .small{font-size:0.9rem;color:#6b4b55}
+
+    /* modal */
+    .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(2,6,23,0.45),rgba(2,6,23,0.6));backdrop-filter: blur(4px);z-index:40}
+    .modal{width:94%;max-width:560px;background:linear-gradient(180deg,#fff,#fff3f7);padding:20px;border-radius:14px;text-align:center;box-shadow:0 30px 80px rgba(2,6,23,0.5)}
+    .modal h2{margin:0 0 8px;color:var(--accent1)}
+    .modal p{margin:0 0 14px;color:#5a3b4a}
+    .actions{display:flex;gap:10px;justify-content:center}
+
+    /* confetti canvas */
+    canvas.confetti{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:60}
+
+    /* responsive */
+    @media (max-width:640px){
+      header h1{font-size:1.5rem}
+      .game-area{height:420px}
+      .heart{width:44px;height:44px}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Happy Birthday, Arif 💖</h1>
+      <p>Play the little love game — collect hearts to reveal messages and a surprise!</p>
+    </header>
+
+    <div class="card" role="application" aria-label="Love game for Arif">
+      <div class="top-row">
+        <div class="score">Hearts: <span id="score">0</span>/<span id="target">8</span></div>
+        <div class="controls">
+          <button id="start" class="btn">Start</button>
+          <button id="reset" class="btn secondary">Reset</button>
+        </div>
+      </div>
+
+      <div id="game" class="game-area" tabindex="0" aria-live="polite">
+        <div class="hint">Click hearts to collect them — each reveals a message for Arif 🎂</div>
+        <!-- hearts appear here -->
+      </div>
+
+      <div class="bottom">
+        <div class="small">With love — someone special. (You can tap anywhere inside the game to create a heart.)</div>
+        <div class="small">Tip: Collect all hearts to see a special birthday surprise ✨</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- modal shown after completion -->
+  <div id="overlay" class="overlay" style="display:none" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+      <h2 id="mTitle">A Special Surprise for Arif</h2>
+      <p id="finalText">Happy Birthday, Arif! You make every day brighter. Will you be mine?</p>
+      <div class="actions">
+        <button id="yes" class="btn">Yes, Arif! 💘</button>
+        <button id="close" class="btn secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="confetti" class="confetti"></canvas>
+
+  <script>
+    (function(){
+      const START_BTN = document.getElementById('start');
+      const RESET_BTN = document.getElementById('reset');
+      const GAME = document.getElementById('game');
+      const SCORE = document.getElementById('score');
+      const TARGET = document.getElementById('target');
+      const OVERLAY = document.getElementById('overlay');
+      const YES = document.getElementById('yes');
+      const CLOSE = document.getElementById('close');
+      const CANVAS = document.getElementById('confetti');
+      const ctx = CANVAS.getContext('2d');
+
+      const MESSAGES = [
+        "Your smile brightens my world.",
+        "I love the way you laugh.",
+        "You make ordinary days special.",
+        "Being with you feels like home.",
+        "I admire your kindness and strength.",
+        "Every moment with you is precious.",
+        "I dream about a future with you.",
+        "Happy Birthday, Arif — will you be mine?"
+      ];
+
+      const TARGET_HEARTS = 8;
+      TARGET.textContent = TARGET_HEARTS;
+      let score = 0;
+      let hearts = [];
+      let spawnTimer = null;
+      let confettiPieces = [];
+
+      function resizeCanvas(){
+        CANVAS.width = window.innerWidth;
+        CANVAS.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      function rand(min,max){ return Math.random()*(max-min)+min; }
+
+      function createHeart(x,y,size){
+        const el = document.createElement('div');
+        el.className = 'heart';
+        el.style.width = el.style.height = (size || rand(40,64)) + 'px';
+        el.style.left = (x || rand(10, GAME.clientWidth-80)) + 'px';
+        el.style.top = (y || GAME.clientHeight + rand(20,120)) + 'px';
+        GAME.appendChild(el);
+
+        const obj = {
+          el,
+          x: parseFloat(el.style.left),
+          y: parseFloat(el.style.top),
+          speed: rand(0.6,1.8),
+          drift: rand(-0.6,0.6),
+          wobble: rand(0.002,0.01),
+        };
+
+        el.addEventListener('click', function clickHandler(e){
+          e.stopPropagation();
+          collect(obj);
+        });
+
+        hearts.push(obj);
+      }
+
+      function spawnRandom(){
+        createHeart();
+        if (Math.random() < 0.45) createHeart();
+      }
+
+      function start(){
+        reset(true);
+        spawnRandom();
+        spawnTimer = setInterval(spawnRandom, 750);
+      }
+
+      function stop(){
+        clearInterval(spawnTimer);
+        spawnTimer = null;
+      }
+
+      function reset(keepScore){
+        stop();
+        hearts.forEach(h => h.el.remove());
+        hearts = [];
+        if (!keepScore) score = 0;
+        SCORE.textContent = score;
+        hideModal();
+        confettiPieces = [];
+        clearCanvas();
+      }
+
+      function collect(h){
+        if (!h || !h.el || !GAME.contains(h.el)) return;
+        // message bubble
+        const idx = Math.min(score, MESSAGES.length - 1);
+        const bubble = document.createElement('div');
+        bubble.className = 'msg';
+        bubble.textContent = MESSAGES[idx] || "You're amazing, Arif!";
+        GAME.appendChild(bubble);
+
+        // position bubble above heart
+        const rectHeart = h.el.getBoundingClientRect();
+        const rectArea = GAME.getBoundingClientRect();
+        bubble.style.left = (rectHeart.left - rectArea.left + rectHeart.width/2 - bubble.offsetWidth/2) + 'px';
+        // use bottom so it doesn't overflow upward
+        bubble.style.top = Math.max(8, rectHeart.top - rectArea.top - 48) + 'px';
+
+        // remove heart
+        h.el.remove();
+        hearts = hearts.filter(x => x !== h);
+        score++;
+        SCORE.textContent = score;
+
+        setTimeout(()=> { if (bubble) bubble.remove(); }, 2200);
+
+        // small chime using WebAudio
+        try{
+          const ctxAudio = new (window.AudioContext || window.webkitAudioContext)();
+          const o = ctxAudio.createOscillator();
+          const g = ctxAudio.createGain();
+          o.type = 'sine'; o.frequency.value = 520 - (score*6);
+          g.gain.value = 0.06;
+          o.connect(g); g.connect(ctxAudio.destination);
+          o.start(); g.gain.exponentialRampToValueAtTime(0.0001, ctxAudio.currentTime + 0.25);
+          setTimeout(()=> { o.stop(); ctxAudio.close(); }, 300);
+        }catch(e){ /* ignore audio errors */ }
+
+        if (score >= TARGET_HEARTS) {
+          setTimeout(()=> showModal(), 700);
+          burstConfetti();
+        }
+      }
+
+      function animate(){
+        for (let i = hearts.length -1; i >=0; i--){
+          const h = hearts[i];
+          h.y -= h.speed;
+          h.x += Math.sin(Date.now()*h.wobble + i) * 0.4 + h.drift;
+          h.el.style.top = h.y + 'px';
+          h.el.style.left = Math.max(6, Math.min(GAME.clientWidth - 60, h.x)) + 'px';
+          // remove if out of top
+          if (h.y + parseFloat(h.el.style.height) < -80){
+            h.el.remove();
+            hearts.splice(i,1);
+          }
+        }
+        // confetti animation
+        if (confettiPieces.length){
+          ctx.clearRect(0,0,CANVAS.width,CANVAS.height);
+          confettiPieces.forEach(p=>{
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.03;
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x, p.y, p.size, p.size*0.6);
+            p.angle += p.spin;
+          });
+          confettiPieces = confettiPieces.filter(p => p.y < CANVAS.height + 60);
+          if (!confettiPieces.length) clearCanvas();
+        }
+        requestAnimationFrame(animate);
+      }
+
+      function clearCanvas(){ ctx.clearRect(0,0,CANVAS.width,CANVAS.height); }
+
+      function burstConfetti(){
+        const colors = ['#ff5b8a','#ffd166','#7ce7c6','#7ab7ff','#c084fc','#ffb199'];
+        for (let i=0;i<120;i++){
+          confettiPieces.push({
+            x: rand(0, CANVAS.width),
+            y: rand(-CANVAS.height, 0),
+            vx: rand(-4,4),
+            vy: rand(1,6),
+            size: rand(4,9),
+            color: colors[Math.floor(rand(0, colors.length))],
+            spin: rand(-0.2,0.2),
+            angle: 0
+          });
+        }
+      }
+
+      function showModal(){
+        OVERLAY.style.display = 'flex';
+        OVERLAY.setAttribute('aria-hidden','false');
+      }
+      function hideModal(){
+        OVERLAY.style.display = 'none';
+        OVERLAY.setAttribute('aria-hidden','true');
+      }
+
+      // user interactions
+      START_BTN.addEventListener('click', start);
+      RESET_BTN.addEventListener('click', ()=> reset(false));
+      CLOSE.addEventListener('click', hideModal);
+      YES.addEventListener('click', function(){
+        document.getElementById('finalText').textContent = "Happy Birthday Arif! I adore you — will you be mine? 💞";
+        burstConfetti();
+      });
+
+      GAME.addEventListener('click', function(e){
+        // if clicking empty area produce a heart near click
+        const rect = GAME.getBoundingClientRect();
